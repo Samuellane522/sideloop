@@ -1,0 +1,5 @@
+services:
+  app:
+    privileged: false
+    device_cgroup_rules:
+      - 'c 189:* rwm'
