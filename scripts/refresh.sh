@@ -281,8 +281,9 @@ out="$(mktemp)"
 trap 'rm -f "$STATE_DIR/.running" "$out"' EXIT
 set +e
 if [[ -t 0 && -t 1 ]]; then
-  timeout --foreground 2400 "$ALTSERVER_BIN" -u "$DEVICE_UDID" -a "$APPLE_ID" -p "$APPLE_PASSWORD" "$IPA_PATH"
-  rc=$?
+  # Preserve interactive stdin for 2FA while capturing the backend result for classification.
+  timeout --foreground 2400 "$ALTSERVER_BIN" -u "$DEVICE_UDID" -a "$APPLE_ID" -p "$APPLE_PASSWORD" "$IPA_PATH" 2>&1 | tee "$out"
+  rc=${PIPESTATUS[0]}
 else
   timeout 2400 "$ALTSERVER_BIN" -u "$DEVICE_UDID" -a "$APPLE_ID" -p "$APPLE_PASSWORD" "$IPA_PATH" </dev/null 2>&1 \
     | tee "$out"
@@ -302,11 +303,14 @@ fi
 hint=""
 if grep -qE "$SIGNIN_ERROR" "$out"; then
   (( rc )) || rc=1
-  hint="Apple refused the sign-in"
+  hint="Apple authentication failed (AltServer API error); review the Anisette server and account"
   echo $(( $(read_signin_fails) + 1 )) > "$SIGNIN_FAILS"
+elif grep -qiE "Timer Expired|Anisette.*(failed|timeout)" "$out"; then
+  (( rc )) || rc=1
+  hint="Signing backend timed out; check Anisette/network connectivity"
 elif (( rc == 0 )); then
   rc=1
-  hint="AltServer finished, but the app isn't on the device (did it lock or leave Wi-Fi mid-copy?)"
+  hint="AltServer exited successfully but no fresh provisioning profile could be verified on the device"
 elif grep -qiE 'two.?factor code|verification code' "$out"; then
   hint="Apple is asking for a 2FA code; sign it from the web UI once"
 elif (( rc == 124 )); then
