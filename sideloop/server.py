@@ -1,6 +1,7 @@
 import http.server
 import json
 import os
+import re
 import time
 import urllib.parse
 from pathlib import Path
@@ -110,8 +111,8 @@ class App:
 
     def apple_id(self, data):
         apple_id = str(data.get("apple_id", "")).strip()
-        if "@" not in apple_id:
-            raise ValueError("enter the Apple ID's email address")
+        if not (re.fullmatch(r"[^@\s]+@[^@\s]+", apple_id) or re.fullmatch(r"\+?[0-9]{7,15}", apple_id)):
+            raise ValueError("enter an Apple Account email address or phone number")
         values = {"APPLE_ID": apple_id}
         if data.get("password"):
             values["APPLE_PASSWORD"] = str(data["password"])

@@ -493,7 +493,7 @@ function settingsView() {
   <div class="sect">
     <div class="shead"><h3>Apple ID</h3></div>
     <form id="aidf" autocomplete="off"><div class="list">
-      <div class="cell"><label for="aid">Email</label><input class="fi" id="aid" type="email" value="${esc(c.apple_id)}" placeholder="name@example.com" required></div>
+      <div class="cell"><label for="aid">Email or phone</label><input class="fi" id="aid" type="text" autocapitalize="none" spellcheck="false" value="${esc(c.apple_id)}" placeholder="Email or phone number" required></div>
       <div class="cell"><label for="apw">Password</label><input class="fi" id="apw" type="password" placeholder="${c.has_password ? "Saved" : "Required"}" autocomplete="new-password"></div>
       <button class="cell action">Save</button>
     </div></form>
