@@ -1,0 +1,24 @@
+FROM rust:bookworm AS build
+RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
+ARG ISIDE_REF=29395333e5142c28032e1edeeaafa3913bf68350
+RUN git clone https://github.com/nab138/isideload.git /src && git -C /src checkout "$ISIDE_REF"
+WORKDIR /src
+# Use filesystem persistence rather than a desktop keyring in the headless container.
+RUN python3 - <<'PY'
+from pathlib import Path
+p=Path('examples/cli/Cargo.toml')
+s=p.read_text(); s=s.replace('path = "../../isideload"', 'path = "../../isideload", features = ["fs-storage"]'); p.write_text(s)
+for p in Path('examples/cli/src').rglob('*.rs'):
+    s=p.read_text()
+    if 'KeyringStorage' not in s: continue
+    s=s.replace('keyring_storage::KeyringStorage', 'fs_storage::FsStorage')
+    s=s.replace('KeyringStorage::new(SERVICE_NAME.to_string())', 'FsStorage::new(std::path::PathBuf::from("/data/isidecli"))')
+    s=s.replace('KeyringStorage::new("minimal".to_string())', 'FsStorage::new(std::path::PathBuf::from("/data/isidecli"))')
+    if 'KeyringStorage' in s: raise Exception(str(p))
+    p.write_text(s)
+PY
+RUN cargo build --locked --release -p isidecli
+FROM debian:trixie-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY --from=build /src/target/release/isidecli /usr/local/bin/isidecli
+ENTRYPOINT ["isidecli"]
